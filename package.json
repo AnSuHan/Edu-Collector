@@ -1,0 +1,15 @@
+{
+  "name": "edu-collector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "무료 웨비나·온라인 강의 수집 → 텔레그램 알림, 발표자료 다운로드, 다시보기 안내 백엔드",
+  "engines": {
+    "node": ">=18.18"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "collect": "node src/cli.mjs collect",
+    "test": "node --test test/*.test.mjs"
+  }
+}
