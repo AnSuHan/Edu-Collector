@@ -33,10 +33,20 @@ function page(items, query) {
 
 const replaySummary = ({ sessions, ...r }) => ({ ...r, sessionsLoaded: (sessions || []).length });
 
+/**
+ * 공개 응답용 강의 레코드. 신청 정보(reg — 신청 결과 링크·신청 방법 등)는 소유자 개인 정보라
+ * 관리자 토큰이 있을 때만 내보낸다.
+ */
+const publicEvent = (e, admin) => {
+  if (admin || !e) return e;
+  const { reg, ...rest } = e;
+  return rest;
+};
+
 export function createApi(config, store, jobs, telegram) {
   const base = config.publicBaseUrl;
   const authorized = (req) =>
-    config.adminToken && (req.headers.authorization || '') === `Bearer ${config.adminToken}`;
+    Boolean(config.adminToken) && (req.headers.authorization || '') === `Bearer ${config.adminToken}`;
 
   const routes = [
     ['GET', /^\/$/, () => ({
@@ -70,11 +80,19 @@ export function createApi(config, store, jobs, telegram) {
     })],
     ['GET', /^\/health$/, () => ({ ok: true, version: VERSION, node: process.version, uptimeSec: Math.round(process.uptime()) })],
 
-    ['GET', /^\/api\/events\/today$/, () => dayAgenda(store)],
-    ['GET', /^\/api\/events$/, (q) => page(listEvents(store, {
-      status: q.get('status') || 'open', scope: q.get('scope') || 'matched', q: q.get('q'), tag: q.get('tag'), source: q.get('source'),
-    }), q)],
-    ['GET', /^\/api\/events\/([\w-]+)$/, (q, [id]) => store.events[id] || [404, { error: 'not found' }]],
+    ['GET', /^\/api\/events\/today$/, (q, _m, req) => {
+      const admin = authorized(req);
+      const day = dayAgenda(store);
+      return Object.fromEntries(Object.entries(day).map(([k, list]) => [k, list.map((e) => publicEvent(e, admin))]));
+    }],
+    ['GET', /^\/api\/events$/, (q, _m, req) => {
+      const admin = authorized(req);
+      const p = page(listEvents(store, {
+        status: q.get('status') || 'open', scope: q.get('scope') || 'matched', q: q.get('q'), tag: q.get('tag'), source: q.get('source'),
+      }), q);
+      return { ...p, items: p.items.map((e) => publicEvent(e, admin)) };
+    }],
+    ['GET', /^\/api\/events\/([\w-]+)$/, (q, [id], req) => publicEvent(store.events[id], authorized(req)) || [404, { error: 'not found' }]],
 
     ['GET', /^\/api\/replays$/, (q) => {
       const p = page(listReplays(store, { year: q.get('year'), q: q.get('q'), tag: q.get('tag') }), q);

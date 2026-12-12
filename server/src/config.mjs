@@ -88,6 +88,9 @@ export function loadConfig() {
     itKeywords: list(e.IT_KEYWORDS ?? 'AI,인공지능,LLM,GPT,생성형,에이전트,Agent,머신러닝,딥러닝,개발,개발자,프로그래밍,코딩,바이브코딩,클라우드,AWS,Azure,GCP,쿠버네티스,Kubernetes,DevOps,데이터,DB,데이터베이스,보안,해킹,백엔드,프론트엔드,API,오픈소스,파이썬,Python,자바,Java,SW,소프트웨어,IT,AX,DX,디지털전환,자동화,SaaS,MCP,Claude,Copilot'),
 
     eventus: {
+      // 이벤터스 회원 계정(가입한 이메일·비밀번호). 아직 신청에는 쓰지 않고, 회원 신청 기능이 붙으면 쓴다.
+      email: e.EVENTUS_EMAIL || '',
+      password: e.EVENTUS_PASSWORD || '',
       enabled: bool(e.EVENTUS_ENABLED, true),
       // 이벤터스 분야 중 그대로 받을 분야. 그 밖의 분야는 제목·태그에 IT 키워드가 있을 때만.
       categories: list(e.EVENTUS_CATEGORIES ?? 'IT/프로그래밍,과학기술'),

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 화면은 Compose(Material3)가 그린다. 시작 화면 깜빡임만 막는 최소 테마. -->
+    <style name="Theme.EduCollector" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

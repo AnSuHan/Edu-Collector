@@ -1,6 +1,11 @@
 # Edu-Collector
 
-무료 웨비나·온라인 강의를 모아 **텔레그램으로 알려 주고**, **발표자료를 내려받아 두고**, **다시보기**를 찾아 주는 백엔드입니다. 프론트엔드 없이 REST API 와 텔레그램 봇으로만 씁니다.
+무료 웨비나·온라인 강의를 모아 알려 주고, **다시보기**·**발표자료**를 찾아 주는 프로젝트입니다. 두 가지로 쓸 수 있습니다.
+
+| 폴더 | 내용 |
+|---|---|
+| [`android/`](android) | **안드로이드 앱(서버리스)** — 기기에서 직접 수집하고, 백그라운드로 주기 수집해 새 강의·아침 요약을 알림. 설명·출시 절차는 [`android/README.md`](android/README.md) |
+| [`server/`](server) | Node.js 백엔드 — 수집·**자동 신청**·텔레그램 알림·발표자료 저장·REST API (에그호스팅에 배포). 아래 내용은 모두 서버 설명입니다 |
 
 - 텔레그램 봇: [@EduCollector_bot](https://t.me/EduCollector_bot)
 - API: https://web-hosting.eggsite.app/edu-collector/
@@ -99,7 +104,7 @@ curl -OJ "$BASE/materials/<id>"                # 발표자료 파일 받기
 |---|---|---|
 | GET | `/` | 서비스 정보·통계·마지막 수집 결과 |
 | GET | `/health` | 상태 |
-| GET | `/api/events?status=open\|past\|all&scope=matched\|all&source=&q=&tag=` | 강의(행사) 목록. `lectureStart`·`lectureEnd`(강의 일시), `registerDue`(신청 마감), `sources` |
+| GET | `/api/events?status=open\|past\|all&scope=matched\|all&source=&q=&tag=` | 강의(행사) 목록. `lectureStart`·`lectureEnd`(강의 일시), `registerDue`(신청 마감), `sources`. 신청 정보 `reg` 는 관리자 토큰이 있을 때만 |
 | GET | `/api/events/today` | 오늘·내일 일정, 오늘 접수 마감 |
 | GET | `/api/events/:id` | 행사 상세 |
 | GET | `/api/replays?year=&q=&tag=` | 다시보기 행사 목록 |
@@ -124,7 +129,7 @@ curl -H "$AUTH" "$BASE/api/profile"                 # 신청용 기본 정보 �
 
 ### 7. 설정 바꾸기
 
-설정은 모두 환경변수이며 `.env` 로 넣습니다. 항목과 설명은 [`.env.example`](.env.example) 에 있습니다.
+설정은 모두 환경변수이며 `server/.env` 로 넣습니다. 항목과 설명은 [`server/.env.example`](server/.env.example) 에 있습니다.
 자주 바꾸는 것:
 
 | 변수 | 기본값 | 설명 |
@@ -156,6 +161,7 @@ curl -H "$AUTH" "$BASE/api/profile"                 # 신청용 기본 정보 �
 Node.js 18.18 이상. 외부 패키지가 없어 `npm install` 이 필요 없습니다.
 
 ```bash
+cd server
 cp .env.example .env    # 값 채우기
 npm start               # 서버 + 스케줄러 + 텔레그램 봇
 npm run collect         # 서버 없이 한 번 수집(점검용)
@@ -167,7 +173,7 @@ npm test
 ## 배포 (에그호스팅)
 
 - 서비스 `web-hosting`, 앱 `edu-collector`, 경로 `/edu-collector` (라우트 프록시가 접두사를 떼고 넘기므로 앱은 루트 기준).
-- `deploy_project` 에 `package.json` 과 `src/` 전체를 `files` 로 보냅니다(일부만 보내면 병합되지 않음). 기본은 무중단(블루그린).
+- `deploy_project` 에 `server/` 안의 `package.json` 과 `src/` 전체를 `files` 로 보냅니다. 경로는 `server/` 를 뺀 `package.json`, `src/...` 그대로(일부만 보내면 병합되지 않음). 기본은 무중단(블루그린).
 - `.env` 는 `edu-collector/.env`, 데이터는 `edu-collector/data/`(db.json, materials/) — 둘 다 슬롯 바깥이라 재배포해도 유지됩니다.
 
 ## 기술 스택과 선택 이유
@@ -180,28 +186,38 @@ npm test
 ## 구조
 
 ```
-src/
-  server.mjs            진입점(설정 → 저장소 → 텔레그램 → 스케줄러 → API), 봇 명령어
-  config.mjs            환경변수·.env
-  store.mjs             JSON 저장소
-  jobs.mjs              수집 → 자동 신청 → 정리 알림, 스케줄러
-  events.mjs            출처 공용 강의 레코드(마감·강의 일시, 중복 합치기)
-  api.mjs               REST API
-  queries.mjs           API·봇 공용 조회
-  collectors/
-    dev-event.mjs       Dev-Event 다가오는 행사
-    eventus.mjs         이벤터스 검색 API
-    onoffmix.mjs        온오프믹스 목록·상세
-    lecture-time.mjs    행사 페이지에서 강의 일시 읽기
-  register/
-    index.mjs           자동 신청(경로 판별·결과 기록)
-    eventus.mjs         이벤터스 비회원 신청
-    google-form.mjs     구글폼 제출
-    answer.mjs          신청서 질문 자동 답변 규칙
-    replay.mjs          다시보기
-    materials.mjs       발표자료 탐색·다운로드
-  notify/
-    telegram.mjs        봇(발송·명령어)
-    messages.mjs        메시지 포맷
-test/                   파서·알림 단위 테스트
+server/
+  package.json
+  .env.example
+  src/
+    server.mjs            진입점(설정 → 저장소 → 텔레그램 → 스케줄러 → API), 봇 명령어
+    config.mjs            환경변수·.env
+    store.mjs             JSON 저장소
+    jobs.mjs              수집 → 자동 신청 → 정리 알림, 스케줄러
+    events.mjs            출처 공용 강의 레코드(마감·강의 일시, 중복 합치기)
+    api.mjs               REST API
+    queries.mjs           API·봇 공용 조회
+    collectors/
+      dev-event.mjs       Dev-Event 다가오는 행사
+      eventus.mjs         이벤터스 검색 API
+      onoffmix.mjs        온오프믹스 목록·상세
+      lecture-time.mjs    행사 페이지에서 강의 일시 읽기
+      replay.mjs          다시보기
+      materials.mjs       발표자료 탐색·다운로드
+    register/
+      index.mjs           자동 신청(경로 판별·결과 기록)
+      eventus.mjs         이벤터스 비회원 신청
+      google-form.mjs     구글폼 제출
+      answer.mjs          신청서 질문 자동 답변 규칙
+    notify/
+      telegram.mjs        봇(발송·명령어)
+      messages.mjs        메시지 포맷
+  test/                 파서·알림 단위 테스트
+android/
+  app/src/main/java/com/glorygem/educollector/
+    data/               기기 저장소(Repo)·수집(Collector)·규칙(Rules)
+      source/           Dev-Event·이벤터스·온오프믹스·강의 일시·다시보기 파서(서버 collectors 포팅)
+    work/               WorkManager 주기 수집·아침 요약, 알림
+    ui/                 화면(강의·다시보기·설정)
+docs/privacy.md         앱 개인정보처리방침
 ```

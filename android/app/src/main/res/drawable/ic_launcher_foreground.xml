@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 학사모 + 재생 버튼: 무료 강의·다시보기. 108dp 캔버스, 가운데 66dp 안전 영역. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 학사모 윗판 -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,30 L82,42 L54,54 L26,42 Z" />
+    <!-- 학사모 몸통 -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M36,47 L54,55 L72,47 L72,60 C72,66 64,71 54,71 C44,71 36,66 36,60 Z" />
+    <!-- 술 -->
+    <path android:fillColor="#FBBF24"
+        android:pathData="M78,44 L80,44 L80,58 L82,64 L76,64 L78,58 Z" />
+    <!-- 재생 표시 -->
+    <path android:fillColor="#1E3A8A"
+        android:pathData="M50,57 L50,67 L59,62 Z" />
+</vector>
