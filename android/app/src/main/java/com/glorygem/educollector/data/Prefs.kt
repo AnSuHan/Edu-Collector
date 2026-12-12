@@ -61,6 +61,8 @@ class Prefs private constructor(context: Context) {
     var eventus by pref("src_eventus", true)
     var onoffmix by pref("src_onoffmix", true)
     var askedNotificationPermission by pref("asked_notif", false)
+    /** 첫 실행 안내를 봤는지. */
+    var onboarded by pref("onboarded", false)
 
     // ---- 마이페이지 ----
     var name by pref("p_name", "")

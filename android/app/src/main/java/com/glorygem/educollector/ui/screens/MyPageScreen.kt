@@ -1,6 +1,50 @@
 package com.glorygem.educollector.ui.screens
 
 import android.webkit.CookieManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Business
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhoneIphone
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.ImeAction
+import com.glorygem.educollector.ui.GroupDivider
+import com.glorygem.educollector.ui.Pill
+import com.glorygem.educollector.ui.SettingRow
+import com.glorygem.educollector.ui.SettingsGroup
+import com.glorygem.educollector.ui.Tone
+import com.glorygem.educollector.ui.VSpace
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableIntStateOf
@@ -13,8 +57,6 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,8 +65,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -52,7 +92,6 @@ import com.glorygem.educollector.data.register.Registrar
 import com.glorygem.educollector.ui.Fmt
 import com.glorygem.educollector.ui.LocalOpenInApp
 import com.glorygem.educollector.ui.Sites
-import com.glorygem.educollector.ui.Tags
 import kotlinx.coroutines.launch
 
 /** 마이페이지(로그인 없음): 신청에 쓸 내 정보, 자동 신청, 관심 분야, 사이트 계정. 모두 이 기기에만 저장. */
@@ -82,102 +121,98 @@ fun MyPageScreen(snap: Snapshot, prefs: Prefs, onCollect: () -> Unit) {
         }
     }
 
+    var keywordsDirty by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-        Section("설정 가져오기")
-        Hint("서버에서 쓰던 .env 형식(KEY=VALUE)을 한 번 가져와 이 기기에만 저장합니다. 앱은 .env 파일을 계속 읽지 않습니다. " +
-            "가져오는 키: PROFILE_NAME·PHONE·EMAIL·COMPANY, TELEGRAM_BOT_TOKEN·CHAT_IDS, EVENTUS_EMAIL·PASSWORD (그 밖의 키는 버림)")
-        Row(Modifier.padding(16.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { pickFile.launch(arrayOf("*/*")) }) { Text("파일에서") }
-            OutlinedButton(onClick = { pasteOpen = true }) { Text("붙여넣기") }
+        ProfileHeader(profile)
+
+        SettingsGroup("내 정보", footer = "강의 신청서에 그대로 들어가요. 이 기기에만 저장되고, 신청할 때 그 행사의 신청서(이벤터스·구글폼 등)로만 보내져요.") {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Field("이름", prefs.name, { prefs.name = it }, icon = Icons.Rounded.Person)
+                Field("휴대폰", prefs.phone, { prefs.phone = it }, Icons.Rounded.PhoneIphone, KeyboardType.Phone, "010-1234-5678",
+                    error = prefs.phone.isNotBlank() && prefs.phone.count(Char::isDigit) < 9)
+                Field("이메일", prefs.email, { prefs.email = it }, Icons.Rounded.AlternateEmail, KeyboardType.Email, "name@example.com",
+                    error = prefs.email.isNotBlank() && !Profile.EMAIL.matches(prefs.email.trim()))
+                Field("소속 (선택)", prefs.company, { prefs.company = it }, Icons.Rounded.Business, placeholder = "비우면 '개인'")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Field("부서 (선택)", prefs.department, { prefs.department = it }, modifier = Modifier.weight(1f))
+                    Field("직무 (선택)", prefs.job, { prefs.job = it }, modifier = Modifier.weight(1f))
+                }
+            }
         }
 
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Section("내 정보")
-        Hint("강의 신청서에 그대로 들어갑니다. 이 기기에만 저장되고, 신청할 때 그 행사 신청서(이벤터스·구글폼 등)로만 보내집니다.")
-        Field("이름 *", prefs.name, { prefs.name = it })
-        Field("휴대폰 *", prefs.phone, { prefs.phone = it }, KeyboardType.Phone, "010-1234-5678",
-            error = prefs.phone.isNotBlank() && prefs.phone.count(Char::isDigit) < 9)
-        Field("이메일 *", prefs.email, { prefs.email = it }, KeyboardType.Email, "name@example.com",
-            error = prefs.email.isNotBlank() && !Profile.EMAIL.matches(prefs.email.trim()))
-        Field("소속(선택)", prefs.company, { prefs.company = it }, placeholder = "비우면 '개인'")
-        Field("부서(선택)", prefs.department, { prefs.department = it })
-        Field("직무·직책(선택)", prefs.job, { prefs.job = it })
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Section("자동 신청")
-        ListItem(
-            headlineContent = { Text("수집할 때 자동 신청") },
-            supportingContent = {
-                Text(
-                    if (profile.isComplete) "관심 분야의 신청 마감 전 무료 강의에 내 정보로 신청합니다. 자동으로 못 하는 강의는 '직접 신청 필요'로 알려 드립니다."
-                    else "이름·휴대폰·이메일을 먼저 입력하세요.",
-                )
-            },
-            trailingContent = {
+        SettingsGroup("자동 신청") {
+            SettingRow(
+                "수집할 때 자동 신청",
+                icon = Icons.Rounded.Bolt,
+                description = if (profile.isComplete) "관심 분야의 무료 강의에 내 정보로 신청해요. 자동으로 못 하면 '직접 신청'으로 알려 드려요."
+                else "이름·휴대폰·이메일을 먼저 입력하세요.",
+                enabled = profile.isComplete,
+            ) {
                 Switch(
                     checked = prefs.autoRegister && profile.isComplete,
                     enabled = profile.isComplete,
                     onCheckedChange = { on -> if (on) confirmAuto = true else prefs.autoRegister = false },
                 )
-            },
-        )
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Section("관심 분야")
-        ListItem(
-            headlineContent = { Text("개발·IT 강의") },
-            supportingContent = { Text("AI·개발·클라우드·데이터·보안 등") },
-            trailingContent = { Switch(checked = prefs.includeIt, onCheckedChange = { prefs.includeIt = it }) },
-        )
-        var keywords by rememberSaveable(refresh) { mutableStateOf(prefs.keywordsText) }
-        OutlinedTextField(
-            value = keywords,
-            onValueChange = { keywords = it },
-            label = { Text("관심 키워드(쉼표로 구분)") },
-            placeholder = { Text("예: 디자인, 마케팅, 회계, 영어") },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        Hint("개발 말고도 이 키워드가 제목·분야에 있는 무료 온라인 강의를 모으고, 자동 신청 대상에 넣습니다. 온오프믹스는 이 키워드로도 검색합니다.")
-        val parsed = keywords.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        Tags(parsed, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Button(
-            onClick = {
-                prefs.keywordsText = parsed.joinToString(", ")
-                keywords = prefs.keywordsText
-                onCollect()
-                Toast.makeText(context, "관심 분야를 저장했습니다. 다시 수집합니다.", Toast.LENGTH_SHORT).show()
-            },
-            enabled = parsed.joinToString(", ") != prefs.keywordsText || keywords != prefs.keywordsText,
-            modifier = Modifier.padding(16.dp, 4.dp),
-        ) { Text("저장하고 다시 수집") }
-        if (!prefs.includeIt && prefs.keywords.isEmpty()) {
-            Text("개발·IT 를 끄고 키워드도 없으면 강의가 하나도 보이지 않습니다.", color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            }
         }
 
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Section("사이트 계정")
-        Hint(
-            "회원만 신청할 수 있는 행사용입니다. 계정을 저장하고 '로그인'을 누르면 앱 안 웹 화면에 계정이 채워지고, 로그인 버튼만 누르면 됩니다. " +
-                "로그인해 두면 이벤터스 회원 전용 행사도 자동 신청을 시도하고, '직접 신청 필요' 강의를 앱 안에서 바로 신청할 수 있습니다. " +
-                "비밀번호는 기기 보안 저장소(Android Keystore)로 암호화해 이 기기에만 둡니다.",
-        )
-        AccountBlock("이벤터스", Secrets.EVENTUS, Sites.EVENTUS_LOGIN, prefs.eventusLoggedInAt, "가입한 이메일", refresh)
-        AccountBlock("온오프믹스", Secrets.ONOFFMIX, Sites.ONOFFMIX_LOGIN, prefs.onoffmixLoggedInAt, "가입한 이메일", refresh)
-        TextButton(
-            onClick = {
-                CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush() }
-                prefs.eventusLoggedInAt = 0
-                prefs.onoffmixLoggedInAt = 0
-                Toast.makeText(context, "앱 안 웹 화면의 로그인을 모두 해제했습니다", Toast.LENGTH_SHORT).show()
-            },
-            modifier = Modifier.padding(horizontal = 8.dp),
-        ) { Text("앱 안 로그인 모두 해제") }
+        SettingsGroup("관심 분야", footer = "이 키워드가 제목·분야에 있는 무료 온라인 강의를 모으고 자동 신청 대상에 넣어요. 온오프믹스는 이 키워드로도 검색해요.") {
+            SettingRow("개발·IT", icon = Icons.Rounded.Code, description = "AI·개발·클라우드·데이터·보안 등", onClick = { prefs.includeIt = !prefs.includeIt; keywordsDirty = true }) {
+                Switch(checked = prefs.includeIt, onCheckedChange = { prefs.includeIt = it; keywordsDirty = true })
+            }
+            GroupDivider()
+            KeywordEditor(prefs, refresh) { keywordsDirty = true }
+            if (!prefs.includeIt && prefs.keywords.isEmpty()) {
+                Text(
+                    "개발·IT 를 끄고 키워드도 없으면 강의가 하나도 보이지 않아요.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                )
+            }
+            if (keywordsDirty) {
+                FilledTonalButton(
+                    onClick = {
+                        keywordsDirty = false
+                        onCollect()
+                        Toast.makeText(context, "바뀐 관심 분야로 다시 모읍니다", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                ) { Text("바뀐 관심 분야로 다시 수집") }
+            }
+        }
 
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Section("텔레그램 알림")
-        TelegramBlock(prefs, refresh)
-        Spacer(Modifier.height(16.dp))
+        SettingsGroup(
+            "사이트 계정",
+            footer = "회원만 신청할 수 있는 행사용이에요. 앱 안 웹 화면의 로그인 칸이 자동으로 채워지고, 로그인해 두면 이벤터스 회원 전용 행사도 자동 신청해요. 비밀번호는 기기 보안 저장소(Android Keystore)로 암호화해 이 기기에만 둬요.",
+        ) {
+            AccountBlock("이벤터스", Secrets.EVENTUS, Sites.EVENTUS_LOGIN, prefs.eventusLoggedInAt, refresh)
+            GroupDivider()
+            AccountBlock("온오프믹스", Secrets.ONOFFMIX, Sites.ONOFFMIX_LOGIN, prefs.onoffmixLoggedInAt, refresh)
+            GroupDivider()
+            SettingRow(
+                "앱 안 로그인 모두 해제",
+                icon = Icons.AutoMirrored.Rounded.Logout,
+                onClick = {
+                    CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush() }
+                    prefs.eventusLoggedInAt = 0
+                    prefs.onoffmixLoggedInAt = 0
+                    Toast.makeText(context, "앱 안 웹 화면의 로그인을 모두 해제했어요", Toast.LENGTH_SHORT).show()
+                },
+            )
+        }
+
+        SettingsGroup("텔레그램 알림", footer = "새 강의·신청 결과·아침 요약을 기기 알림과 함께 내 텔레그램 봇으로도 보내요. 서버 없이 이 기기에서 직접 보내요.") {
+            TelegramBlock(prefs, refresh)
+        }
+
+        SettingsGroup("설정 가져오기", footer = "예전에 쓰던 .env 형식(KEY=VALUE)을 한 번 가져와 이 기기에만 저장해요. 앱은 그 파일을 계속 읽지 않아요. " +
+            "가져오는 키: PROFILE_*, INTEREST_KEYWORDS, TELEGRAM_BOT_TOKEN·CHAT_IDS, EVENTUS_*, ONOFFMIX_*, AUTO_REGISTER") {
+            SettingRow("파일에서 가져오기", icon = Icons.Rounded.FileOpen, onClick = { pickFile.launch(arrayOf("*/*")) })
+            GroupDivider()
+            SettingRow("붙여넣기로 가져오기", icon = Icons.Rounded.ContentPaste, onClick = { pasteOpen = true })
+        }
+        VSpace(16.dp)
     }
 
     if (pasteOpen) {
@@ -224,49 +259,130 @@ fun MyPageScreen(snap: Snapshot, prefs: Prefs, onCollect: () -> Unit) {
     }
 }
 
+/** 프로필 요약 카드: 이름 첫 글자, 연락처, 신청 준비 상태. */
 @Composable
-private fun AccountBlock(label: String, site: String, loginUrl: String, loggedInAt: Long, idHint: String, refresh: Int) {
+private fun ProfileHeader(profile: Profile) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surfaceContainerLow,
+    ) {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.size(56.dp).clip(CircleShape).background(scheme.primary), contentAlignment = Alignment.Center) {
+                val initial = profile.name.trim().firstOrNull()?.toString()
+                if (initial != null) Text(initial, style = MaterialTheme.typography.titleLarge, color = scheme.onPrimary)
+                else Icon(Icons.Rounded.Person, null, tint = scheme.onPrimary, modifier = Modifier.size(30.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(profile.name.ifBlank { "내 정보를 등록하세요" }, style = MaterialTheme.typography.titleLarge)
+                val contact = listOf(profile.email, profile.phone).filter { it.isNotBlank() }.joinToString(" · ")
+                if (contact.isNotEmpty()) Text(contact, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (profile.isComplete) Pill("신청 준비 완료", Tone.Success, Icons.Rounded.CheckCircle)
+                else Pill("이름·휴대폰·이메일이 필요해요", Tone.Warning, Icons.Rounded.Info)
+            }
+        }
+    }
+}
+
+/** 관심 키워드: 칩으로 보이고, 입력해서 추가·눌러서 지운다. 바꾸면 바로 저장. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KeywordEditor(prefs: Prefs, refresh: Int, onChanged: () -> Unit) {
+    var words by remember(refresh) { mutableStateOf(prefs.keywords) }
+    var input by rememberSaveable { mutableStateOf("") }
+    val save = { list: List<String> ->
+        words = list
+        prefs.keywordsText = list.joinToString(", ")
+        onChanged()
+    }
+    val add = {
+        val new = input.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+        if (new.isNotEmpty()) save((words + new).distinct())
+        input = ""
+    }
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("관심 키워드", style = MaterialTheme.typography.bodyLarge)
+        if (words.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                words.forEach { w ->
+                    InputChip(
+                        selected = true,
+                        onClick = { save(words - w) },
+                        label = { Text(w) },
+                        trailingIcon = { Icon(Icons.Rounded.Close, contentDescription = "$w 지우기", Modifier.size(InputChipDefaults.IconSize)) },
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = input,
+            onValueChange = { input = it },
+            placeholder = { Text("예: 디자인, 마케팅, 회계") },
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { add() }),
+            trailingIcon = {
+                IconButton(onClick = add, enabled = input.isNotBlank()) { Icon(Icons.Rounded.Add, contentDescription = "추가") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AccountBlock(label: String, site: String, loginUrl: String, loggedInAt: Long, refresh: Int) {
     val context = LocalContext.current
     val openInApp = LocalOpenInApp.current
     val saved = remember(site, refresh) { Secrets.account(context, site) }
     var id by remember(site, refresh) { mutableStateOf(saved.id) }
     var pw by remember(site, refresh) { mutableStateOf(saved.password) }
     var hasSaved by remember(site, refresh) { mutableStateOf(saved.isSet) }
+    var open by rememberSaveable(site) { mutableStateOf(false) }
     val save = {
         Secrets.saveAccount(context, site, Account(id, pw))
         hasSaved = id.isNotBlank() && pw.isNotEmpty()
     }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.titleSmall)
-        Text(
-            if (loggedInAt > 0) "앱 안에서 로그인함 · ${Fmt.ago(loggedInAt)}" else "앱 안에서 로그인하지 않음",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedTextField(id, { id = it }, label = { Text(idHint) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-        OutlinedTextField(pw, { pw = it }, label = { Text("비밀번호") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                save()
-                Toast.makeText(context, "$label 계정을 저장했습니다", Toast.LENGTH_SHORT).show()
-            }) { Text("저장") }
-            Button(onClick = {
-                save()
-                openInApp(loginUrl, "$label 로그인")
-            }) { Text("로그인") }
-            if (hasSaved) TextButton(onClick = {
-                Secrets.clearAccount(context, site)
-                id = ""
-                pw = ""
-                hasSaved = false
-            }) { Text("지우기") }
+    SettingRow(
+        label,
+        icon = Icons.Rounded.Key,
+        description = when {
+            loggedInAt > 0 -> "앱 안에서 로그인함 · ${Fmt.ago(loggedInAt)}"
+            hasSaved -> "계정 저장됨 · ${saved.id.ifBlank { id }}"
+            else -> "계정 없음"
+        },
+        onClick = { open = !open },
+    ) {
+        Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.outline)
+    }
+    AnimatedVisibility(open) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(id, { id = it }, label = { Text("가입한 이메일") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+            OutlinedTextField(pw, { pw = it }, label = { Text("비밀번호") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium, visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { save(); openInApp(loginUrl, "$label 로그인") }, modifier = Modifier.weight(1f)) { Text("저장하고 로그인") }
+                OutlinedButton(onClick = {
+                    save()
+                    Toast.makeText(context, "$label 계정을 저장했어요", Toast.LENGTH_SHORT).show()
+                }) { Text("저장") }
+                if (hasSaved) {
+                    IconButton(onClick = {
+                        Secrets.clearAccount(context, site)
+                        id = ""
+                        pw = ""
+                        hasSaved = false
+                    }) { Icon(Icons.Rounded.DeleteOutline, contentDescription = "계정 지우기") }
+                }
+            }
         }
     }
 }
 
-/** 텔레그램 봇으로도 알림: 봇 토큰(암호화 저장)·채팅 ID·켜기, 채팅 ID 찾기, 시험 메시지. */
+/** 텔레그램 봇으로도 알림: 켜기 · 봇 토큰(암호화 저장)·채팅 ID · 채팅 ID 찾기 · 시험 메시지. */
 @Composable
 private fun TelegramBlock(prefs: Prefs, refresh: Int) {
     val context = LocalContext.current
@@ -274,58 +390,67 @@ private fun TelegramBlock(prefs: Prefs, refresh: Int) {
     var token by remember(refresh) { mutableStateOf(Secrets.get(context, Secrets.TELEGRAM_TOKEN)) }
     var chats by remember(refresh) { mutableStateOf(prefs.telegramChatIds) }
     var status by remember { mutableStateOf<String?>(null) }
+    val ready = token.isNotBlank() && Telegram.parseChatIds(chats).isNotEmpty()
+    var open by rememberSaveable { mutableStateOf(!ready) }
     val save = {
         Secrets.put(context, Secrets.TELEGRAM_TOKEN, token.trim())
         prefs.telegramChatIds = Telegram.parseChatIds(chats).joinToString(", ")
         chats = prefs.telegramChatIds
     }
-    val ready = token.isNotBlank() && Telegram.parseChatIds(chats).isNotEmpty()
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            "새 강의·자동 신청 결과·아침 정리를 기기 알림과 함께 텔레그램 봇으로도 보냅니다(서버 없이 이 기기에서 직접). " +
-                "봇 토큰은 @BotFather 에서 받고, 봇에게 아무 말이나 보낸 뒤 '채팅 ID 찾기'를 누르세요.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ListItem(
-            headlineContent = { Text("텔레그램으로도 받기") },
-            trailingContent = {
-                Switch(checked = prefs.telegramEnabled && ready, enabled = ready, onCheckedChange = { save(); prefs.telegramEnabled = it })
-            },
-        )
-        OutlinedTextField(token, { token = it }, label = { Text("봇 토큰") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-        OutlinedTextField(chats, { chats = it }, label = { Text("채팅 ID(여러 개면 쉼표)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { save(); status = "저장했습니다" }) { Text("저장") }
-            OutlinedButton(onClick = {
-                save()
-                status = "찾는 중…"
-                scope.launch {
-                    status = runCatching { withContext(Dispatchers.IO) { Telegram.findChats(token.trim()) } }.fold(
-                        onSuccess = { found ->
-                            if (found.isEmpty()) "봇에게 온 메시지가 없습니다. 텔레그램에서 봇에게 /start 를 보낸 뒤 다시 누르세요."
-                            else {
-                                chats = (Telegram.parseChatIds(chats) + found.map { it.first }).distinct().joinToString(", ")
-                                save()
-                                "찾음: " + found.joinToString { "${it.second} (${it.first})" }
-                            }
-                        },
-                        onFailure = { it.message ?: "실패" },
-                    )
-                }
-            }, enabled = token.isNotBlank()) { Text("채팅 ID 찾기") }
-            Button(onClick = {
-                save()
-                status = "보내는 중…"
-                scope.launch {
-                    status = runCatching {
-                        withContext(Dispatchers.IO) { Telegram.sendBlocking(Telegram.config(context), "✅ <b>Edu-Collector</b> 앱에서 보낸 시험 메시지입니다.") }
-                    }.fold(onSuccess = { "보냈습니다" }, onFailure = { it.message ?: "실패" })
-                }
-            }, enabled = ready) { Text("시험") }
+    SettingRow(
+        "텔레그램으로도 받기",
+        icon = Icons.AutoMirrored.Rounded.Send,
+        description = if (ready) "채팅 ${Telegram.parseChatIds(chats).size}곳으로 보내요" else "봇 토큰과 채팅 ID 를 넣으면 켤 수 있어요",
+        enabled = ready,
+    ) {
+        Switch(checked = prefs.telegramEnabled && ready, enabled = ready, onCheckedChange = { save(); prefs.telegramEnabled = it })
+    }
+    SettingRow("봇 설정", icon = Icons.Rounded.Tune, onClick = { open = !open }) {
+        Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.outline)
+    }
+    AnimatedVisibility(open) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "@BotFather 에서 봇을 만들어 토큰을 받고, 그 봇에게 아무 말이나 보낸 뒤 '채팅 ID 찾기'를 누르세요.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(token, { token = it }, label = { Text("봇 토큰") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium, visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+            OutlinedTextField(chats, { chats = it }, label = { Text("채팅 ID (여러 개면 쉼표)") }, singleLine = true,
+                shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    save()
+                    status = "찾는 중…"
+                    scope.launch {
+                        status = runCatching { withContext(Dispatchers.IO) { Telegram.findChats(token.trim()) } }.fold(
+                            onSuccess = { found ->
+                                if (found.isEmpty()) "봇에게 온 메시지가 없어요. 텔레그램에서 봇에게 /start 를 보낸 뒤 다시 눌러 주세요."
+                                else {
+                                    chats = (Telegram.parseChatIds(chats) + found.map { it.first }).distinct().joinToString(", ")
+                                    save()
+                                    "찾았어요: " + found.joinToString { "${it.second} (${it.first})" }
+                                }
+                            },
+                            onFailure = { it.message ?: "실패했어요" },
+                        )
+                    }
+                }, enabled = token.isNotBlank(), modifier = Modifier.weight(1f)) { Text("채팅 ID 찾기") }
+                OutlinedButton(onClick = { save(); status = "저장했어요" }) { Text("저장") }
+                Button(onClick = {
+                    save()
+                    status = "보내는 중…"
+                    scope.launch {
+                        status = runCatching {
+                            withContext(Dispatchers.IO) { Telegram.sendBlocking(Telegram.config(context), "✅ <b>Edu-Collector</b> 앱에서 보낸 시험 메시지입니다.") }
+                        }.fold(onSuccess = { "시험 메시지를 보냈어요" }, onFailure = { it.message ?: "보내지 못했어요" })
+                    }
+                }, enabled = ready) { Text("시험") }
+            }
+            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         }
-        status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -334,29 +459,23 @@ private fun Field(
     label: String,
     value: String,
     onChange: (String) -> Unit,
+    icon: ImageVector? = null,
     type: KeyboardType = KeyboardType.Text,
     placeholder: String? = null,
     error: Boolean = false,
+    modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it) } },
+        leadingIcon = icon?.let { { Icon(it, null) } },
         singleLine = true,
         isError = error,
-        keyboardOptions = KeyboardOptions(keyboardType = type),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        supportingText = if (error) ({ Text(if (type == KeyboardType.Phone) "휴대폰 번호를 확인하세요" else "이메일 형식을 확인하세요") }) else null,
+        shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ImeAction.Next),
+        modifier = modifier,
     )
-}
-
-@Composable
-private fun Section(title: String) {
-    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 8.dp))
-}
-
-@Composable
-private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
 }

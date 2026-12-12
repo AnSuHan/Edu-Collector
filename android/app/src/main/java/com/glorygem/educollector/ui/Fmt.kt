@@ -15,6 +15,20 @@ object Fmt {
     /** "12/12(토) 20:00" */
     fun dateTime(ms: Long?): String? = ms?.let { Instant.ofEpochMilli(it).atZone(KST).format(DATE_TIME) }
 
+    private val MONTH = DateTimeFormatter.ofPattern("M월", Locale.KOREAN)
+    private val DAY = DateTimeFormatter.ofPattern("d", Locale.KOREAN)
+    private val WEEKDAY = DateTimeFormatter.ofPattern("E", Locale.KOREAN)
+
+    /** 달력 칸 표시용: ("12월", "15", "월"). */
+    fun calendar(ms: Long): Triple<String, String, String> = Instant.ofEpochMilli(ms).atZone(KST).let {
+        Triple(it.format(MONTH), it.format(DAY), it.format(WEEKDAY))
+    }
+
+    /** 마감까지 남은 날 수(오늘 0). 지났으면 음수, 없으면 null. */
+    fun daysLeft(ms: Long?, now: Long = System.currentTimeMillis()): Long? = ms?.let {
+        if (it < now) -1 else ChronoUnit.DAYS.between(kstDate(now), kstDate(it))
+    }
+
     /** "20:00" */
     fun time(ms: Long?): String = ms?.let { Instant.ofEpochMilli(it).atZone(KST).format(TIME) } ?: ""
 

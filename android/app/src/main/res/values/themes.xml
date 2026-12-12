@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 화면은 Compose(Material3)가 그린다. 시작 화면 깜빡임만 막는 최소 테마. -->
-    <style name="Theme.EduCollector" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- 화면은 Compose(Material3)가 그린다. 시작할 때 흰 화면이 깜빡이지 않도록 배경만 앱 색으로 맞춘다. -->
+    <style name="Theme.EduCollector" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorAccent">@color/brand</item>
+    </style>
 </resources>

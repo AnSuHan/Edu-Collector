@@ -8,19 +8,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.size
+import com.glorygem.educollector.data.Queries
+import com.glorygem.educollector.ui.screens.OnboardingScreen
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -51,12 +61,12 @@ import com.glorygem.educollector.ui.screens.ReplaysScreen
 import com.glorygem.educollector.ui.screens.SettingsScreen
 import com.glorygem.educollector.work.Scheduler
 
-enum class Tab(val label: String, val title: String, val icon: ImageVector) {
-    EVENTS("강의", "무료 온라인 강의", Icons.Default.DateRange),
-    APPLY("신청", "신청 현황", Icons.Default.CheckCircle),
-    REPLAYS("다시보기", "다시보기", Icons.Default.PlayArrow),
-    MY("마이", "마이페이지", Icons.Default.Person),
-    SETTINGS("설정", "설정", Icons.Default.Settings),
+enum class Tab(val label: String, val title: String, val icon: ImageVector, val iconOff: ImageVector) {
+    EVENTS("강의", "무료 강의", Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth),
+    APPLY("신청", "신청 현황", Icons.Rounded.TaskAlt, Icons.Outlined.TaskAlt),
+    REPLAYS("다시보기", "다시보기", Icons.Rounded.PlayCircle, Icons.Outlined.PlayCircle),
+    MY("마이", "마이페이지", Icons.Rounded.Person, Icons.Outlined.Person),
+    SETTINGS("설정", "설정", Icons.Rounded.Settings, Icons.Outlined.Settings),
 }
 
 /** 알림을 눌러 열었을 때 보여 줄 화면(Notifier.EXTRA_TAB). */
@@ -100,48 +110,64 @@ fun EduApp(start: StartTarget?, onStartConsumed: () -> Unit) {
         if (System.currentTimeMillis() - last > prefs.intervalHours * 3_600_000L) collect()
     }
 
-    // Android 13+: 처음 한 번 알림 권한을 묻는다.
+    // Android 13+: 알림 권한은 첫 실행 안내의 '시작하기'에서 한 번 묻는다.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    LaunchedEffect(Unit) {
+    val askPermission = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !prefs.askedNotificationPermission) {
             prefs.askedNotificationPermission = true
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    if (!prefs.onboarded) {
+        OnboardingScreen(onStart = {
+            prefs.onboarded = true
+            askPermission()
+        })
+        return
+    }
+    val manualCount = remember(snap.lectures) { Queries.manual(snap.lectures).size }
 
     CompositionLocalProvider(LocalOpenInApp provides { url, title -> browser = BrowserRequest(url, title) }) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text(tab.title) },
-                    actions = {
-                        if (tab != Tab.SETTINGS && tab != Tab.MY) {
-                            IconButton(onClick = collect, enabled = !snap.running) {
-                                Icon(Icons.Default.Refresh, contentDescription = "지금 수집")
-                            }
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(tab.title, style = MaterialTheme.typography.titleLarge)
+                        val sub = when {
+                            snap.running -> "새 강의를 찾는 중…"
+                            else -> snap.lastRun?.let { "마지막 수집 ${Fmt.ago(it.finishedAt)}" + if (it.errors.isNotEmpty()) " · 일부 출처 실패" else "" }
                         }
-                    },
-                )
-                if (snap.running) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else snap.lastRun?.let {
-                    Text(
-                        "마지막 수집 ${Fmt.ago(it.finishedAt)}" + if (it.errors.isNotEmpty()) " · 일부 출처 실패" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                    )
-                }
-            }
+                        if (sub != null && tab != Tab.MY && tab != Tab.SETTINGS) {
+                            Text(sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                },
+                actions = {
+                    if (tab != Tab.SETTINGS && tab != Tab.MY) {
+                        if (snap.running) {
+                            CircularProgressIndicator(Modifier.padding(14.dp).size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            IconButton(onClick = collect) { Icon(Icons.Rounded.Refresh, contentDescription = "지금 수집") }
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            )
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
                 Tab.entries.forEach { t ->
+                    val selected = tab == t
                     NavigationBarItem(
-                        selected = tab == t,
+                        selected = selected,
                         onClick = { tab = t },
-                        icon = { Icon(t.icon, contentDescription = null) },
+                        icon = {
+                            BadgedBox(badge = { if (t == Tab.APPLY && manualCount > 0) Badge { Text("$manualCount") } }) {
+                                Icon(if (selected) t.icon else t.iconOff, contentDescription = null)
+                            }
+                        },
                         label = { Text(t.label, maxLines = 1) },
                     )
                 }
@@ -151,8 +177,8 @@ fun EduApp(start: StartTarget?, onStartConsumed: () -> Unit) {
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
                 Tab.EVENTS -> EventsScreen(snap, interest, eventTab, { eventTab = it }, collect)
-                Tab.APPLY -> ApplyScreen(snap, prefs, applyTab, { applyTab = it }) { tab = Tab.MY }
-                Tab.REPLAYS -> ReplaysScreen(snap)
+                Tab.APPLY -> ApplyScreen(snap, prefs, applyTab, { applyTab = it }, collect) { tab = Tab.MY }
+                Tab.REPLAYS -> ReplaysScreen(snap, collect)
                 Tab.MY -> MyPageScreen(snap, prefs, collect)
                 Tab.SETTINGS -> SettingsScreen(snap, prefs, collect)
             }
