@@ -52,6 +52,7 @@ internal object StoreJson {
         .put("matched", e.matched).put("externalApply", e.externalApply).put("canonicalKey", e.canonicalKey)
         .put("firstSeen", e.firstSeen).put("updatedAt", e.updatedAt).put("notified", e.notified)
         .putOpt2("lectureLookupAt", e.lectureLookupAt)
+        .putOpt2("reg", e.reg?.let(::reg))
 
     private fun lecture(o: JSONObject) = Lecture(
         id = o.optString("id"), source = o.optString("source"), title = o.optString("title"), url = o.optString("url"),
@@ -62,6 +63,20 @@ internal object StoreJson {
         matched = o.optBoolean("matched", true), externalApply = o.optBoolean("externalApply"),
         canonicalKey = o.optString("canonicalKey"), firstSeen = o.optLong("firstSeen"), updatedAt = o.optLong("updatedAt"),
         notified = o.optBoolean("notified"), lectureLookupAt = o.longOrNull("lectureLookupAt"),
+        reg = o.optJSONObject("reg")?.let(::reg),
+    )
+
+    private fun JSONObject.strOrNull(k: String): String? = if (isNull(k)) null else optString(k)
+
+    private fun reg(r: Registration) = JSONObject()
+        .put("status", r.status).putOpt2("reason", r.reason).putOpt2("method", r.method)
+        .putOpt2("applyUrl", r.applyUrl).putOpt2("confirmUrl", r.confirmUrl)
+        .put("attempts", r.attempts).put("updatedAt", r.updatedAt).put("notified", r.notified)
+
+    private fun reg(o: JSONObject) = Registration(
+        status = o.optString("status"), reason = o.strOrNull("reason"), method = o.strOrNull("method"),
+        applyUrl = o.strOrNull("applyUrl"), confirmUrl = o.strOrNull("confirmUrl"),
+        attempts = o.optInt("attempts"), updatedAt = o.optLong("updatedAt"), notified = o.optBoolean("notified"),
     )
 
     private fun replay(r: Replay) = JSONObject()
@@ -93,9 +108,11 @@ internal object StoreJson {
     private fun run(r: RunResult) = JSONObject()
         .put("reason", r.reason).put("startedAt", r.startedAt).put("finishedAt", r.finishedAt)
         .put("newLectures", r.newLectures).put("newReplays", r.newReplays).put("errors", arr(r.errors))
+        .put("registered", r.registered).put("manual", r.manual)
 
     private fun run(o: JSONObject) = RunResult(
         o.optString("reason"), o.optLong("startedAt"), o.optLong("finishedAt"),
         o.optInt("newLectures"), o.optInt("newReplays"), o.strings("errors"),
+        o.optInt("registered"), o.optInt("manual"),
     )
 }

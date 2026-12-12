@@ -2,6 +2,7 @@ package com.glorygem.educollector.data
 
 import android.content.Context
 import android.util.Log
+import com.glorygem.educollector.data.register.Registrar
 import com.glorygem.educollector.data.source.DevEvent
 import com.glorygem.educollector.data.source.Eventus
 import com.glorygem.educollector.data.source.LectureTime
@@ -13,15 +14,21 @@ import kotlinx.coroutines.withContext
 
 /**
  * 수집 한 번: Dev-Event·이벤터스·온오프믹스 → 강의 일시 보완 → 중복 합치기 → 다시보기 목록.
- * 서버(server/src/jobs.mjs)의 runAll 과 같은 순서. 자동 신청·발표자료 저장은 하지 않는다.
+ * → (켜 두었으면) 자동 신청. 서버(server/src/jobs.mjs)의 runAll 과 같은 순서. 발표자료 저장은 하지 않는다.
  */
 object Collector {
     private const val TAG = "Collector"
     private const val LECTURE_LOOKUP_BUDGET = 20
     private const val KEEP_PAST_MS = 90 * DAY_MS
 
-    /** 알릴 거리: 아직 알리지 않은 새 강의·다시보기(첫 수집에서는 비어 있음). */
-    data class Outcome(val result: RunResult, val newLectures: List<Lecture>, val newReplays: List<Replay>)
+    /** 알릴 거리: 아직 알리지 않은 새 강의·다시보기(첫 수집에서는 비어 있음)와 신청 결과. */
+    data class Outcome(
+        val result: RunResult,
+        val newLectures: List<Lecture>,
+        val newReplays: List<Replay>,
+        val registered: List<Lecture> = emptyList(),
+        val manual: List<Lecture> = emptyList(),
+    )
 
     /** 이미 돌고 있으면 null(기다리지 않음). */
     suspend fun run(context: Context, reason: String): Outcome? = withContext(Dispatchers.IO) {
@@ -31,14 +38,15 @@ object Collector {
             Repo.markRunning(true)
         }
         try {
-            runInternal(Prefs.get(context), reason)
+            runInternal(context, Prefs.get(context), reason)
         } finally {
             Repo.markRunning(false)
         }
     }
 
-    private suspend fun runInternal(prefs: Prefs, reason: String): Outcome {
+    private suspend fun runInternal(context: Context, prefs: Prefs, reason: String): Outcome {
         val started = System.currentTimeMillis()
+        val interest = prefs.interest
         val errors = mutableListOf<String>()
         suspend fun step(name: String, block: suspend () -> Unit) {
             try {
@@ -64,7 +72,7 @@ object Collector {
         }
 
         if (prefs.eventus) step("이벤터스") {
-            val found = Eventus.collect()
+            val found = Eventus.collect(interest)
             Repo.edit {
                 val now = System.currentTimeMillis()
                 found.forEach { Rules.upsert(this, it, now) }
@@ -72,7 +80,7 @@ object Collector {
         }
 
         if (prefs.onoffmix) step("온오프믹스") {
-            val found = Onoffmix.collect()
+            val found = Onoffmix.collect(interest)
             val fresh = Repo.edit {
                 val now = System.currentTimeMillis()
                 found.mapNotNull { Rules.upsert(this, it, now)?.copy() }
@@ -120,6 +128,12 @@ object Collector {
             events.values.removeAll { it.activeUntil < cutoff }
         }
 
+        // 자동 신청: 첫 수집 직후에도 한다(켜 둔 사람은 지금 열린 강의를 신청하려는 것).
+        var regCount = Registrar.Count()
+        if (prefs.autoRegister && prefs.profile.isComplete) step("자동 신청") {
+            regCount = Registrar.register(context, ids = null, fromUser = false)
+        }
+
         step("다시보기") {
             val etag = Repo.read { meta.etags[Replays.README] }
             val res = Http.get(Replays.README, etag = etag)
@@ -153,11 +167,14 @@ object Collector {
                 meta.bootstrappedAt = now
             }
             val newLectures = if (!meta.bootstrapped) emptyList()
-            else events.values.filter { it.matched && !it.notified && it.activeUntil >= now }.sortedBy { it.deadline ?: Long.MAX_VALUE }.map { it.copy() }
+            else events.values.filter { interest.accepts(it) && !it.notified && it.activeUntil >= now }.sortedBy { it.deadline ?: Long.MAX_VALUE }.map { it.copy() }
             val newReplays = if (!meta.bootstrapped) emptyList() else replays.values.filter { !it.notified }.map { it.copy() }
-            val result = RunResult(reason, started, now, newLectures.size, newReplays.size, errors)
+            val unnotified = events.values.filter { it.reg?.notified == false }
+            val registered = unnotified.filter { it.reg?.status == "registered" }.map { it.copy() }
+            val manual = unnotified.filter { it.reg?.needsManual == true && it.activeUntil >= now }.map { it.copy() }
+            val result = RunResult(reason, started, now, newLectures.size, newReplays.size, errors, regCount.registered, regCount.manual)
             meta.lastRun = result
-            Outcome(result, newLectures, newReplays)
+            Outcome(result, newLectures, newReplays, registered, manual)
         }
     }
 
@@ -168,6 +185,12 @@ object Collector {
             lectureIds.forEach { events[it]?.notified = true }
             replaySlugs.forEach { replays[it]?.notified = true }
         }
+    }
+
+    /** 신청 결과를 알렸다(또는 알림을 껐다). */
+    suspend fun markRegNotified(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        Repo.edit { ids.forEach { id -> events[id]?.let { e -> e.reg = e.reg?.copy(notified = true) } } }
     }
 
     /** 다시보기 세션 목록(처음 열 때 받아 저장). */

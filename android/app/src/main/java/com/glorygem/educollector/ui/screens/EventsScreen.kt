@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.glorygem.educollector.data.Interest
 import com.glorygem.educollector.data.Lecture
 import com.glorygem.educollector.data.Queries
 import com.glorygem.educollector.data.Snapshot
@@ -41,7 +42,7 @@ import com.glorygem.educollector.ui.openUrl
 enum class EventTab(val label: String) { TODAY("오늘·내일"), OPEN("접수 중"), PAST("지난 강의") }
 
 @Composable
-fun EventsScreen(snap: Snapshot, tab: EventTab, onTab: (EventTab) -> Unit, onCollect: () -> Unit) {
+fun EventsScreen(snap: Snapshot, interest: Interest, tab: EventTab, onTab: (EventTab) -> Unit, onCollect: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -53,12 +54,12 @@ fun EventsScreen(snap: Snapshot, tab: EventTab, onTab: (EventTab) -> Unit, onCol
             return
         }
         if (tab == EventTab.TODAY) {
-            TodayList(snap)
+            TodayList(snap, interest)
             return
         }
         SearchField(query, { query = it }, "제목·주최·분야로 찾기")
-        val list = remember(snap.lectures, tab, query) {
-            if (tab == EventTab.OPEN) Queries.open(snap.lectures, query) else Queries.past(snap.lectures, query)
+        val list = remember(snap.lectures, tab, query, interest) {
+            if (tab == EventTab.OPEN) Queries.open(snap.lectures, query, interest) else Queries.past(snap.lectures, query, interest)
         }
         if (list.isEmpty()) {
             Message(if (query.isBlank()) "강의가 없습니다" else "'$query' 에 맞는 강의가 없습니다")
@@ -72,9 +73,9 @@ fun EventsScreen(snap: Snapshot, tab: EventTab, onTab: (EventTab) -> Unit, onCol
 }
 
 @Composable
-private fun TodayList(snap: Snapshot) {
-    val day = remember(snap.lectures) { Queries.day(snap.lectures) }
-    val fresh = remember(snap.lectures, snap.bootstrappedAt) { Queries.open(snap.lectures).filter { snap.isNew(it) } }
+private fun TodayList(snap: Snapshot, interest: Interest) {
+    val day = remember(snap.lectures, interest) { Queries.day(snap.lectures, interest) }
+    val fresh = remember(snap.lectures, snap.bootstrappedAt, interest) { Queries.open(snap.lectures, interest = interest).filter { snap.isNew(it) } }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         section("📌 오늘 강의", day.today, snap)
         section("🗓 내일 강의", day.tomorrow, snap)
@@ -93,7 +94,7 @@ private fun LazyListScope.section(title: String, list: List<Lecture>, snap: Snap
 }
 
 @Composable
-fun LectureCard(e: Lecture, isNew: Boolean = false) {
+fun LectureCard(e: Lecture, isNew: Boolean = false, actions: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     Card(Modifier.fillMaxWidth().clickable { context.openUrl(e.url) }) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -101,6 +102,12 @@ fun LectureCard(e: Lecture, isNew: Boolean = false) {
                 if (isNew) Badge("NEW", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                 e.sources.forEach {
                     Badge(Fmt.source(it), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                val reg = e.reg
+                when {
+                    reg == null -> {}
+                    reg.isDone -> Badge("신청함", MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary)
+                    reg.needsManual -> Badge("직접 신청 필요", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
                 }
             }
             Text(e.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -111,6 +118,7 @@ fun LectureCard(e: Lecture, isNew: Boolean = false) {
                 Text("📝 신청 마감 $due${d?.let { " · $it" } ?: ""}", style = MaterialTheme.typography.bodyMedium)
             }
             Tags(e.tags.filterNot { it == "무료" || it == "온라인" }.distinct().take(6))
+            actions?.invoke()
         }
     }
 }

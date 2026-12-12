@@ -24,11 +24,13 @@ object Notifier {
     const val CH_NEW = "new_lectures"
     const val CH_DIGEST = "daily_digest"
     const val CH_REPLAY = "new_replays"
+    const val CH_REG = "registrations"
     const val EXTRA_TAB = "tab"
 
     private const val ID_NEW = 1001
     private const val ID_DIGEST = 1002
     private const val ID_REPLAY = 1003
+    private const val ID_REG = 1004
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -39,6 +41,8 @@ object Notifier {
                 .apply { description = "오늘·내일 강의와 오늘 신청 마감" },
             NotificationChannel(CH_REPLAY, "새 다시보기", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "새로 올라온 행사 다시보기" },
+            NotificationChannel(CH_REG, "신청 결과", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = "자동 신청 완료·직접 신청이 필요한 강의" },
         ))
     }
 
@@ -87,6 +91,20 @@ object Notifier {
         val title = if (list.size == 1) "새 다시보기" else "새 다시보기 ${list.size}개"
         val style = NotificationCompat.InboxStyle().also { s -> list.take(6).forEach { s.addLine("${it.title} · ${it.host}") } }
         return post(context, ID_REPLAY, base(context, CH_REPLAY, title, list.first().title, "replays", 3).setStyle(style))
+    }
+
+    /** 자동 신청 결과: 신청 완료 / 직접 신청 필요. */
+    fun registrations(context: Context, done: List<Lecture>, manual: List<Lecture>): Boolean {
+        if (done.isEmpty() && manual.isEmpty()) return false
+        val title = listOfNotNull(
+            "✅ 자동 신청 ${done.size}건".takeIf { done.isNotEmpty() },
+            "✋ 직접 신청 필요 ${manual.size}건".takeIf { manual.isNotEmpty() },
+        ).joinToString(" · ")
+        val style = NotificationCompat.InboxStyle()
+        done.take(5).forEach { style.addLine("✅ ${line(it)}") }
+        manual.take(5).forEach { style.addLine("✋ ${it.title}${it.reg?.reason?.let { r -> " — $r" } ?: ""}") }
+        val tab = if (manual.isNotEmpty()) "apply_manual" else "apply_done"
+        return post(context, ID_REG, base(context, CH_REG, title, (done + manual).first().title, tab, 4).setStyle(style))
     }
 
     /** 아침 요약. 알릴 것이 없으면 보내지 않는다. */

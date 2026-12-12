@@ -9,7 +9,7 @@ object Http {
     private const val UA = "Mozilla/5.0 (Linux; Android) EduCollector/1.0"
 
     // 식별 문구가 붙은 User-Agent 에 500 을 주는 사이트(온오프믹스 실측)는 기본값만 보낸다.
-    private fun uaFor(url: String) = if (Regex("""^https?://([^/]+\.)?onoffmix\.com""").containsMatchIn(url)) "Mozilla/5.0" else UA
+    internal fun uaFor(url: String) = if (Regex("""^https?://([^/]+\.)?onoffmix\.com""").containsMatchIn(url)) "Mozilla/5.0" else UA
 
     class Response(val notModified: Boolean, val text: String, val etag: String?)
 

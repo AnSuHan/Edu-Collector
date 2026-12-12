@@ -42,6 +42,7 @@ fun SettingsScreen(snap: Snapshot, prefs: Prefs, onCollect: () -> Unit) {
                 snap.running -> "지금 수집 중입니다…"
                 run == null -> "아직 수집하지 않았습니다."
                 else -> "마지막 수집: ${Fmt.ago(run.finishedAt)} · 새 강의 ${run.newLectures}개" +
+                    (if (run.registered + run.manual > 0) " · 자동 신청 ${run.registered}개, 직접 신청 필요 ${run.manual}개" else "") +
                     (if (run.errors.isNotEmpty()) "\n⚠️ ${run.errors.joinToString("\n⚠️ ")}" else "")
             },
             style = MaterialTheme.typography.bodyMedium,
@@ -62,8 +63,8 @@ fun SettingsScreen(snap: Snapshot, prefs: Prefs, onCollect: () -> Unit) {
             }
         }
         Toggle("Dev-Event", "개발 행사 모음(GitHub)", prefs.devEvent) { prefs.devEvent = it }
-        Toggle("이벤터스", "무료·온라인 IT 행사", prefs.eventus) { prefs.eventus = it }
-        Toggle("온오프믹스", "무료·온라인 IT 행사", prefs.onoffmix) { prefs.onoffmix = it }
+        Toggle("이벤터스", "무료·온라인 행사(관심 분야)", prefs.eventus) { prefs.eventus = it }
+        Toggle("온오프믹스", "무료·온라인 행사(관심 분야)", prefs.onoffmix) { prefs.onoffmix = it }
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Section("알림")
@@ -99,12 +100,13 @@ fun SettingsScreen(snap: Snapshot, prefs: Prefs, onCollect: () -> Unit) {
             ) { Text("요약 시각 바꾸기 (${hhmm(prefs.digestMinute)})") }
         }
         Toggle("새 다시보기 알림", "새로 올라온 행사 영상", prefs.notifyReplays) { prefs.notifyReplays = it }
+        Toggle("신청 결과 알림", "자동 신청 완료·직접 신청이 필요한 강의", prefs.notifyRegister) { prefs.notifyRegister = it }
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Section("정보")
         Text(
             "서버 없이 이 기기에서 직접 Dev-Event·이벤터스·온오프믹스·Dev-Event-Replay 를 읽어 모읍니다. " +
-                "모은 내용은 이 기기에만 저장되며, 개인정보를 수집하거나 보내지 않습니다.\n" +
+                "모은 내용과 마이페이지 정보는 이 기기에만 저장되며, 내 정보는 신청할 때 그 행사 신청서로만 보내집니다.\n" +
                 "백그라운드 수집 시각은 배터리 절약 상태에 따라 조금 늦어질 수 있습니다.",
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp),

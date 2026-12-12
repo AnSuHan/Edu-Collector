@@ -4,8 +4,8 @@
 
 | 폴더 | 내용 |
 |---|---|
-| [`android/`](android) | **안드로이드 앱(서버리스)** — 기기에서 직접 수집하고, 백그라운드로 주기 수집해 새 강의·아침 요약을 알림. 설명·출시 절차는 [`android/README.md`](android/README.md) |
-| [`server/`](server) | Node.js 백엔드 — 수집·**자동 신청**·텔레그램 알림·발표자료 저장·REST API (에그호스팅에 배포). 아래 내용은 모두 서버 설명입니다 |
+| [`android/`](android) | **안드로이드 앱(서버리스)** — 기기에서 직접 수집하고, 백그라운드로 주기 수집해 새 강의·아침 요약을 알림(텔레그램 봇으로도). 마이페이지(로그인 없음) 정보로 자동 신청, 관심 키워드로 개발 밖 분야도. 서버 `.env` 값은 앱에 한 번 가져와 기기에만 저장. 설명·출시 절차는 [`android/README.md`](android/README.md) |
+| [`server/`](server) | Node.js 백엔드 — 수집·자동 신청·텔레그램 알림·발표자료 저장·REST API. 아래 내용은 모두 서버 설명입니다. **2026-12-12 에그호스팅 배포를 내렸습니다**(앱으로 대체) — 아래 공개 주소·봇 명령어는 서버를 다시 띄울 때만 동작합니다 |
 
 - 텔레그램 봇: [@EduCollector_bot](https://t.me/EduCollector_bot)
 - API: https://web-hosting.eggsite.app/edu-collector/
@@ -215,9 +215,10 @@ server/
   test/                 파서·알림 단위 테스트
 android/
   app/src/main/java/com/glorygem/educollector/
-    data/               기기 저장소(Repo)·수집(Collector)·규칙(Rules)
+    data/               기기 저장소(Repo)·수집(Collector)·규칙(Rules)·설정(Prefs)·계정 암호화(Secrets)
       source/           Dev-Event·이벤터스·온오프믹스·강의 일시·다시보기 파서(서버 collectors 포팅)
+      register/         신청: 자동 답변·이벤터스·구글폼(서버 register 포팅)
     work/               WorkManager 주기 수집·아침 요약, 알림
-    ui/                 화면(강의·다시보기·설정)
+    ui/                 화면(강의·신청·다시보기·마이·설정), 앱 안 웹 화면(로그인·직접 신청)
 docs/privacy.md         앱 개인정보처리방침
 ```

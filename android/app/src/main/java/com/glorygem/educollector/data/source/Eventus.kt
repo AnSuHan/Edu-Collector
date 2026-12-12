@@ -1,6 +1,7 @@
 package com.glorygem.educollector.data.source
 
 import com.glorygem.educollector.data.Http
+import com.glorygem.educollector.data.Interest
 import com.glorygem.educollector.data.Lecture
 import com.glorygem.educollector.data.Rules
 import com.glorygem.educollector.data.parseIso
@@ -38,16 +39,17 @@ object Eventus {
     private fun rawStr(r: JSONObject, k: String): String? = raw(r, k)?.toString()?.takeIf { it.isNotBlank() }
 
     /** 검색 결과 한 건 → 강의(받지 않을 것이면 null). */
-    fun toLecture(r: JSONObject): Lecture? {
+    fun toLecture(r: JSONObject, interest: Interest = Interest()): Lecture? {
         val type = rawStr(r, "event_type")
         val category = rawStr(r, "category")
         val title = rawStr(r, "title")?.trim() ?: return null
         val tagsRaw = raw(r, "tags") as? JSONArray
         val tags = if (tagsRaw == null) emptyList() else (0 until tagsRaw.length()).map { tagsRaw.optString(it) }.filter(String::isNotBlank)
         if (type !in Rules.eventusEventTypes) return null
-        val itCategory = category in Rules.eventusCategories
-        if (!itCategory && !Rules.itRegex.containsMatchIn("$title ${tags.joinToString(" ")}")) return null
-        if (Rules.excludeTitle.containsMatchIn(title)) return null
+        // IT 분야는 그대로, 그 밖의 분야는 제목·태그·분야에 관심 키워드가 있을 때만.
+        val itCategory = interest.includeIt && category in Rules.eventusCategories
+        if (!itCategory && !interest.matches("$title ${tags.joinToString(" ")} ${category.orEmpty()}")) return null
+        if (interest.excludeTitle.containsMatchIn(title)) return null
         val start = parseIso(rawStr(r, "start_date"))
         val end = parseIso(rawStr(r, "close_date"))
         if (!Rules.isShortLecture(start, end)) return null
@@ -68,7 +70,7 @@ object Eventus {
         )
     }
 
-    fun collect(now: Instant = Instant.now(), maxPages: Int = 6): List<Lecture> {
+    fun collect(interest: Interest = Interest(), now: Instant = Instant.now(), maxPages: Int = 6): List<Lecture> {
         val out = mutableListOf<Lecture>()
         for (page in 1..maxPages) {
             val text = Http.postJson(
@@ -77,7 +79,7 @@ object Eventus {
             )
             val j = JSONObject(text)
             val results = j.optJSONArray("results") ?: JSONArray()
-            for (i in 0 until results.length()) results.optJSONObject(i)?.let(::toLecture)?.let(out::add)
+            for (i in 0 until results.length()) results.optJSONObject(i)?.let { toLecture(it, interest) }?.let(out::add)
             val totalPages = j.optJSONObject("meta")?.optJSONObject("page")?.optInt("total_pages") ?: 0
             if (page >= totalPages) break
         }

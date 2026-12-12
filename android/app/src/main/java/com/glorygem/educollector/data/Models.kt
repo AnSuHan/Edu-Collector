@@ -27,6 +27,8 @@ data class Lecture(
     /** 알림을 보냈거나(또는 첫 수집이라 조용히 넘긴) 강의. */
     var notified: Boolean = false,
     var lectureLookupAt: Long? = null,
+    /** 신청 상태(없으면 미신청). */
+    var reg: Registration? = null,
 ) {
     /** 강의 시작(모르면 null). */
     val lectureAt: Long? get() = lectureStart ?: start.takeIf { dateKind == "일시" }
@@ -38,6 +40,31 @@ data class Lecture(
 
     /** 이 시각까지는 '진행 중'. */
     val activeUntil: Long get() = listOfNotNull(lectureEndAt, deadline, end).maxOrNull() ?: Long.MAX_VALUE
+}
+
+/**
+ * 신청 상태.
+ * status: registered(자동 신청 완료) | done(직접 신청함으로 표시) | manual(직접 신청 필요) |
+ *         failed(일시 오류 — 최대 3번 다시 시도) | skipped(건너뜀)
+ */
+data class Registration(
+    val status: String,
+    val reason: String? = null,
+    val method: String? = null,
+    val applyUrl: String? = null,
+    val confirmUrl: String? = null,
+    val attempts: Int = 0,
+    val updatedAt: Long = 0,
+    val notified: Boolean = false,
+) {
+    val isDone get() = status == "registered" || status == "done"
+    /** 직접 신청해야 하는 것: manual, 또는 다시 시도를 다 쓴 failed. */
+    val needsManual get() = status == "manual" || (status == "failed" && attempts >= MAX_ATTEMPTS)
+    val willRetry get() = status == "failed" && attempts < MAX_ATTEMPTS
+
+    companion object {
+        const val MAX_ATTEMPTS = 3
+    }
 }
 
 data class Link(val label: String, val url: String)
@@ -75,6 +102,8 @@ data class RunResult(
     val newLectures: Int,
     val newReplays: Int,
     val errors: List<String>,
+    val registered: Int = 0,
+    val manual: Int = 0,
 )
 
 class Meta {

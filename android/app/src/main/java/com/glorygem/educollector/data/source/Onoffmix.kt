@@ -1,6 +1,7 @@
 package com.glorygem.educollector.data.source
 
 import com.glorygem.educollector.data.Http
+import com.glorygem.educollector.data.Interest
 import com.glorygem.educollector.data.Lecture
 import com.glorygem.educollector.data.Rules
 import com.glorygem.educollector.data.kst
@@ -60,14 +61,14 @@ object Onoffmix {
 
     private val ONLINE_HINT = Regex("온라인|웨비나|webinar|zoom|줌|라이브|live|유튜브|youtube", RegexOption.IGNORE_CASE)
 
-    /** 무료 온라인 IT 강의인지. */
-    fun isWanted(it: Item): Boolean {
+    /** 무료 온라인 강의이고 관심 분야(기본: IT)인지. */
+    fun isWanted(it: Item, interest: Interest = Interest()): Boolean {
         if (!it.free || it.start == null) return false
         val online = it.place == "온라인" || (Regex("장소없음|미정").containsMatchIn(it.place) && ONLINE_HINT.containsMatchIn(it.title))
         if (!online) return false
         if (!Regex("강연|세미나|교육|워크숍|컨퍼런스|포럼|기타").containsMatchIn(it.category)) return false
-        if (!Rules.itRegex.containsMatchIn("${it.title} ${it.tags.joinToString(" ")}")) return false
-        if (Rules.excludeTitle.containsMatchIn(it.title)) return false
+        if (!interest.matches("${it.title} ${it.tags.joinToString(" ")}")) return false
+        if (interest.excludeTitle.containsMatchIn(it.title)) return false
         return Rules.isShortLecture(it.start, it.end)
     }
 
@@ -86,10 +87,15 @@ object Onoffmix {
         return d
     }
 
-    fun collect(now: Long = System.currentTimeMillis()): List<Lecture> {
+    /** 검색어: 일반 강의 형식 + (개발이면) IT 검색어 + 사용자 관심 키워드(최대 10개). */
+    fun searchTerms(interest: Interest): List<String> =
+        (Rules.onoffmixGeneric + (if (interest.includeIt) Rules.onoffmixKeywords else emptyList()) + interest.keywords.take(10)).distinct()
+
+    fun collect(interest: Interest = Interest(), now: Long = System.currentTimeMillis()): List<Lecture> {
         val found = linkedMapOf<String, Item>()
         val errors = mutableListOf<Exception>()
-        for (kw in Rules.onoffmixKeywords) {
+        val terms = searchTerms(interest)
+        for (kw in terms) {
             for (page in 1..Rules.ONOFFMIX_MAX_PAGES) {
                 val url = "$BASE/event/main/asd?search_val=${URLEncoder.encode(kw, "UTF-8")}&search_type=evt_title&isFree=Y&order=recent&page=$page"
                 val items = try {
@@ -101,14 +107,14 @@ object Onoffmix {
                 }
                 for (it in items) {
                     if ((it.end ?: it.start ?: 0) < now) continue
-                    if (isWanted(it)) found[it.no] = it
+                    if (isWanted(it, interest)) found[it.no] = it
                 }
                 if (items.size < 20) break
                 Thread.sleep(400)
             }
         }
         // 검색어마다 실패했으면 출처 전체 실패로 알린다.
-        if (found.isEmpty() && errors.size == Rules.onoffmixKeywords.size) throw errors.first()
+        if (found.isEmpty() && errors.size == terms.size) throw errors.first()
         return found.values.map {
             Lecture(
                 source = "onoffmix",

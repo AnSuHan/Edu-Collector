@@ -16,14 +16,22 @@ object Rules {
     val typeTags = listOf("세미나", "모임", "교육")
 
     /** 제목이 맞으면 강의가 아닌 모집 공고·재테크 등으로 보고 제외. */
-    val excludeTitle = Regex(
-        "모집|오디션|선발|펠로우?십|fellowship|부트캠프|bootcamp|batch|기수|해커톤|공모전|찾습니다|스터디원|자동매매|주식|코인|재테크|투자|부동산|속기|유튜버|수익화|부업|창업",
-        RegexOption.IGNORE_CASE,
-    )
+    private val excludeWords = ("모집|오디션|선발|펠로우?십|fellowship|부트캠프|bootcamp|batch|기수|해커톤|공모전|찾습니다|스터디원|" +
+        "자동매매|주식|코인|재테크|투자|부동산|속기|유튜버|수익화|부업|창업").split('|')
+    val excludeTitle = Regex(excludeWords.joinToString("|"), RegexOption.IGNORE_CASE)
+
+    /** 사용자가 관심 키워드로 넣은 분야(예: 재테크·창업)는 제외 단어에서 뺀다. */
+    fun excludeTitleFor(keywords: List<String>): Regex {
+        if (keywords.isEmpty()) return excludeTitle
+        val plain = { w: String -> w.replace("?", "") }
+        val kept = excludeWords.filterNot { w -> keywords.any { k -> k.contains(plain(w), true) || plain(w).contains(k, true) } }
+        return if (kept.isEmpty()) Regex("(?!)") else Regex(kept.joinToString("|"), RegexOption.IGNORE_CASE)
+    }
 
     val eventusCategories = listOf("IT/프로그래밍", "과학기술")
     val eventusEventTypes = listOf("강연/세미나", "모임/커뮤니티", "워크샵/클리닉")
-    val onoffmixKeywords = listOf("웨비나", "온라인", "세미나", "특강", "AI", "개발", "클라우드", "데이터")
+    val onoffmixGeneric = listOf("웨비나", "온라인", "세미나", "특강")
+    val onoffmixKeywords = listOf("AI", "개발", "클라우드", "데이터")
     const val ONOFFMIX_MAX_PAGES = 2
 
     /** 강의가 이 길이를 넘으면 웨비나가 아니라 장기 과정으로 본다. */
@@ -158,6 +166,7 @@ object Rules {
             dup.sources = (dup.sources + e.sources).distinct()
             dup.matched = dup.matched || e.matched
             dup.notified = dup.notified || e.notified
+            if (dup.reg == null || (dup.reg?.isDone != true && e.reg?.isDone == true)) dup.reg = e.reg ?: dup.reg
             merged++
         }
         if (merged > 0) {

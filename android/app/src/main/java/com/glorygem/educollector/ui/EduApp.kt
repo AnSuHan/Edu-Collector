@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -26,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,25 +42,32 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.glorygem.educollector.data.Prefs
 import com.glorygem.educollector.data.Repo
+import com.glorygem.educollector.ui.screens.ApplyScreen
+import com.glorygem.educollector.ui.screens.ApplyTab
 import com.glorygem.educollector.ui.screens.EventTab
 import com.glorygem.educollector.ui.screens.EventsScreen
+import com.glorygem.educollector.ui.screens.MyPageScreen
 import com.glorygem.educollector.ui.screens.ReplaysScreen
 import com.glorygem.educollector.ui.screens.SettingsScreen
 import com.glorygem.educollector.work.Scheduler
 
 enum class Tab(val label: String, val title: String, val icon: ImageVector) {
     EVENTS("강의", "무료 온라인 강의", Icons.Default.DateRange),
+    APPLY("신청", "신청 현황", Icons.Default.CheckCircle),
     REPLAYS("다시보기", "다시보기", Icons.Default.PlayArrow),
+    MY("마이", "마이페이지", Icons.Default.Person),
     SETTINGS("설정", "설정", Icons.Default.Settings),
 }
 
 /** 알림을 눌러 열었을 때 보여 줄 화면(Notifier.EXTRA_TAB). */
-data class StartTarget(val tab: Tab, val eventTab: EventTab)
+data class StartTarget(val tab: Tab, val eventTab: EventTab = EventTab.TODAY, val applyTab: ApplyTab? = null)
 
 fun startTargetOf(extra: String?): StartTarget? = when (extra) {
     "today" -> StartTarget(Tab.EVENTS, EventTab.TODAY)
     "open" -> StartTarget(Tab.EVENTS, EventTab.OPEN)
-    "replays" -> StartTarget(Tab.REPLAYS, EventTab.TODAY)
+    "replays" -> StartTarget(Tab.REPLAYS)
+    "apply_manual" -> StartTarget(Tab.APPLY, applyTab = ApplyTab.MANUAL)
+    "apply_done" -> StartTarget(Tab.APPLY, applyTab = ApplyTab.DONE)
     else -> null
 }
 
@@ -69,12 +79,16 @@ fun EduApp(start: StartTarget?, onStartConsumed: () -> Unit) {
     val snap by Repo.state.collectAsState()
     var tab by rememberSaveable { mutableStateOf(Tab.EVENTS) }
     var eventTab by rememberSaveable { mutableStateOf(EventTab.TODAY) }
+    var applyTab by rememberSaveable { mutableStateOf(ApplyTab.TODO) }
+    var browser by remember { mutableStateOf<BrowserRequest?>(null) }
+    val interest = remember(prefs.includeIt, prefs.keywordsText) { prefs.interest }
     val collect = { Scheduler.collectNow(context) }
 
     LaunchedEffect(start) {
         if (start != null) {
             tab = start.tab
             eventTab = start.eventTab
+            start.applyTab?.let { applyTab = it }
             onStartConsumed()
         }
     }
@@ -95,6 +109,7 @@ fun EduApp(start: StartTarget?, onStartConsumed: () -> Unit) {
         }
     }
 
+    CompositionLocalProvider(LocalOpenInApp provides { url, title -> browser = BrowserRequest(url, title) }) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -102,7 +117,7 @@ fun EduApp(start: StartTarget?, onStartConsumed: () -> Unit) {
                 TopAppBar(
                     title = { Text(tab.title) },
                     actions = {
-                        if (tab != Tab.SETTINGS) {
+                        if (tab != Tab.SETTINGS && tab != Tab.MY) {
                             IconButton(onClick = collect, enabled = !snap.running) {
                                 Icon(Icons.Default.Refresh, contentDescription = "지금 수집")
                             }
@@ -127,7 +142,7 @@ fun EduApp(start: StartTarget?, onStartConsumed: () -> Unit) {
                         selected = tab == t,
                         onClick = { tab = t },
                         icon = { Icon(t.icon, contentDescription = null) },
-                        label = { Text(t.label) },
+                        label = { Text(t.label, maxLines = 1) },
                     )
                 }
             }
@@ -135,10 +150,14 @@ fun EduApp(start: StartTarget?, onStartConsumed: () -> Unit) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
-                Tab.EVENTS -> EventsScreen(snap, eventTab, { eventTab = it }, collect)
+                Tab.EVENTS -> EventsScreen(snap, interest, eventTab, { eventTab = it }, collect)
+                Tab.APPLY -> ApplyScreen(snap, prefs, applyTab, { applyTab = it }) { tab = Tab.MY }
                 Tab.REPLAYS -> ReplaysScreen(snap)
+                Tab.MY -> MyPageScreen(snap, prefs, collect)
                 Tab.SETTINGS -> SettingsScreen(snap, prefs, collect)
             }
         }
+    }
+    browser?.let { BrowserDialog(it) { browser = null } }
     }
 }
